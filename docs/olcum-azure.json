@@ -1,0 +1,31 @@
+{
+  "platform": "https://9-205-253-143.nip.io",
+  "tarih": "2026-12-24 22:46",
+  "acma_sn": [
+    14.7,
+    11.0,
+    9.7,
+    17.3,
+    10.6
+  ],
+  "kapama_sn": [
+    12.6,
+    11.7,
+    11.6,
+    20.0,
+    12.3
+  ],
+  "sakin_musteri_once": {
+    "istek": 30,
+    "hata": 0,
+    "p50_ms": 312.7,
+    "p95_ms": 851.2
+  },
+  "sakin_musteri_komsu_yuk_altinda": {
+    "istek": 23,
+    "hata": 0,
+    "p50_ms": 343.4,
+    "p95_ms": 1354.1
+  },
+  "komsuya_giden_istek_sn": 49
+}

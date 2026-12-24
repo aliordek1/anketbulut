@@ -6,11 +6,11 @@ AnketBulut, her müşteriye ayrı bir ortamda anket uygulaması sunar. Müşteri
 
 | Beklenen çıktı | Durum | Kanıt |
 |---|---|---|
-| Kayıt ekranından birkaç dakikada yeni ortam | Yerel kümede yaklaşık 6 saniye | [Bölüm 6.1](#61-ortam-açma-ve-kapama-süresi) |
-| Kiracıların birbirinin verisine erişemediği test | 17 kontrolün 17'si geçti | [Bölüm 5](#5-izolasyon-testi) |
+| Kayıt ekranından birkaç dakikada yeni ortam | Azure'da 11,0, yerel kümede 5,9 saniye (ortanca) | [Bölüm 6.1](#61-ortam-açma-ve-kapama-süresi), [8.1](#81-test-ve-ölçümler) |
+| Kiracıların birbirinin verisine erişemediği test | Yerelde ve Azure'da 17 kontrolün 17'si geçti | [Bölüm 5](#5-izolasyon-testi), [8.1](#81-test-ve-ölçümler) |
 | Müşteri başına kaynak ve maliyet raporu | Yönetim panelinde | [Bölüm 7](#7-kaynak-kullanımı-ve-maliyet) |
 
-> **Ölçüm ortamı:** Bu rapordaki test ve ölçümler yerel k3s kümesinde (Kubernetes 1.33, Docker içinde tek düğüm) alınmıştır. Azure sonuçları [Bölüm 8](#8-azure-sonuçları)'e ayrıca eklenecektir.
+> **Ölçüm ortamı:** 5 ve 6. bölümlerdeki sonuçlar yerel k3s kümesinde (Kubernetes 1.33, Docker içinde tek düğüm) alınmıştır. Azure sonuçları [Bölüm 8](#8-azure-sonuçları)'dedir.
 
 ## 1. Amaç
 
@@ -46,12 +46,12 @@ Alan adı yoksa `<müşteri>.9-205-253-143.nip.io` biçiminde adresler kullanıl
 1. `POST /api/tenants` adresi doğrular ve kaydı `provisioning` durumuyla veritabanına yazar. Yönetim anahtarı üretilir; yalnızca SHA-256 özeti saklanır.
 2. Arka planda müşteriye özel PostgreSQL kullanıcısı ve şeması açılır.
 3. Namespace, kota, ağ kuralları, Secret, Service, Ingress ve en son Deployment uygulanır. Güvenlik kuralları podlardan önce gelir; pod hiçbir an korumasız çalışmaz.
-4. Podların hazır olması beklenir, ardından müşterinin adresi ingress üzerinden denenir.
+4. Podların hazır olması beklenir, ardından müşterinin adresi ingress üzerinden denenir. Azure'da adresin geçerli bir Let's Encrypt sertifikası sunması da şarttır; sertifika alınamazsa en çok dört kez istenir.
 5. Durum `ready` olur ve kayıt ekranı adresi gösterir.
 
 Bir adım başarısız olursa açılan kaynaklar geri alınır ve kayıt `failed` olur; yarım kalan ortam para harcamaz.
 
-![Kayıt ekranı](docs/img/kayit.png)
+![Kayıt ekranı](docs/img/azure-kayit.png)
 
 ## 3. İzolasyon katmanları
 
@@ -141,7 +141,7 @@ Her gönderimde GitHub Actions birim testlerini (44 test) ve Terraform doğrulam
 | 16 | Silinen müşterilerin namespace'i kalmadı | Geçti | 0 artık |
 | 17 | Silinen müşterilerin DB rolü ve şeması kalmadı | Geçti | 0 artık |
 
-**Testin bulduğu hata:** İlk çalıştırmada 1 ve 3 numaralı testler HTTP 503 ile kaldı. Podlar hazırdı, ama ingress yönlendirmesi henüz oturmamıştı; yani platform müşteriye erken "hazır" diyordu. Çözüm olarak platform, durumu değiştirmeden önce müşterinin adresinden art arda üç başarılı yanıt bekler (`Kube.wait_reachable`).
+**Testin yerelde bulduğu hata:** İlk çalıştırmada 1 ve 3 numaralı testler HTTP 503 ile kaldı. Podlar hazırdı, ama ingress yönlendirmesi henüz oturmamıştı; yani platform müşteriye erken "hazır" diyordu. Çözüm olarak platform, durumu değiştirmeden önce müşterinin adresinden art arda üç başarılı yanıt bekler (`Kube.wait_reachable`). Azure'daki çalıştırmanın bulduğu hatalar [Bölüm 8.2](#82-yalnızca-bulutta-ortaya-çıkan-hatalar)'dedir.
 
 ## 6. Ölçümler
 
@@ -173,7 +173,7 @@ Fark ölçüm gürültüsü düzeyindedir: her müşterinin CPU sınırı ayrı 
 
 ## 7. Kaynak kullanımı ve maliyet
 
-![Yönetim paneli](docs/img/panel.png)
+![Azure'daki yönetim paneli](docs/img/azure-panel.png)
 
 Platform her dakika (yerel kümede 15 saniyede bir) metrics-server'dan CPU ve bellek kullanımını okur, son 24 saatin ortalamasını gösterir. Aylık maliyet iki parçadan oluşur:
 
@@ -182,7 +182,7 @@ Platform her dakika (yerel kümede 15 saniyede bir) metrics-server'dan CPU ve be
 
 Payların toplamı her zaman toplam faturaya eşittir; bu, birim testiyle kontrol edilir.
 
-| Kalem (West Europe, liste fiyatı) | Birim fiyat | Aylık (730 saat) |
+| Kalem (liste fiyatı) | Birim fiyat | Aylık (730 saat) |
 |---|---:|---:|
 | AKS düğümü, 1 × Standard_B2s_v2 | 0,096 USD/saat | 70,08 USD |
 | PostgreSQL B1ms | 0,0199 USD/saat | 14,53 USD |
@@ -190,14 +190,42 @@ Payların toplamı her zaman toplam faturaya eşittir; bu, birim testiyle kontro
 | Statik IPv4 | 0,005 USD/saat | 3,65 USD |
 | **Toplam** | | **93,32 USD** |
 
-Fiyatlar 24.12.2026'da Azure Retail Prices API'den alınmıştır. Veritabanı diski, yük dengeleyici kuralları, ağ trafiği ve log toplama hesaba dahil değildir; gerçek fatura bir miktar yüksek çıkar. Bu kurulumun üç günlük karşılığı yaklaşık 9 USD'dir.
+Fiyatlar 24.12.2026'da Azure Retail Prices API'den alınmıştır. Kurulumun yapıldığı Denmark East bölgesi için API'de düğüm fiyatı bulunmadığından düğümde West Europe fiyatı kullanılmıştır; diğer kalemler Denmark East fiyatıdır. Veritabanı diski, yük dengeleyici kuralları, ağ trafiği ve log toplama hesaba dahil değildir; gerçek fatura bir miktar yüksek çıkar. Bu kurulumun üç günlük karşılığı yaklaşık 9 USD'dir.
 
 Üç müşteride Başlangıç paketinin maliyeti 30,00 USD, Profesyonel paketinki 33,32 USD çıkar. Bunun 28,72 USD'si ortak paydır. **Sonuç:** Az müşteriyle maliyeti belirleyen paket değil, sabit giderdir. On Başlangıç müşterisinde kişi başı maliyet 9,33 USD'ye düşer.
 
 ## 8. Azure sonuçları
 
-<!-- YAPILACAK: Azure kurulumundan sonra doldurulacak. -->
-_Bu bölüm Azure kurulumu yapıldıktan sonra doldurulacaktır: konsol ekran görüntüleri (kaynak grubu, AKS iş yükleri, PostgreSQL, Log Analytics, maliyet analizi), izolasyon testi çıktısı, ortam açma süresi ve gerçekleşen harcama._
+Sistem 24.12.2026'da Azure for Students aboneliğiyle Denmark East bölgesine kuruldu: tek düğümlü AKS (Kubernetes 1.36, Standard_B2s_v2), PostgreSQL 16 (B1ms), ACR ve Log Analytics. Terraform 19 kaynağı yaklaşık 7 dakikada açtı. Canlı adres (kaynaklar silinene kadar): <https://9-205-253-143.nip.io>
+
+### 8.1 Test ve ölçümler
+
+Bölüm 5'teki izolasyon testi Azure'da tekrarlandı ve **17 kontrolün 17'si geçti**.
+
+| İşlem | 1 | 2 | 3 | 4 | 5 | Ortanca |
+|---|---:|---:|---:|---:|---:|---:|
+| Açma (sn) | 14,7 | 11,0 | 9,7 | 17,3 | 10,6 | **11,0** |
+| Kapama (sn) | 12,6 | 11,7 | 11,6 | 20,0 | 12,3 | **12,3** |
+
+Açma süresine, müşterinin HTTPS sertifikasının alınması da dahildir; yerel kümede bu adım yoktur.
+
+Gürültülü komşu testinde komşuya saniyede yaklaşık 49 istek gönderildi. Süreler Türkiye'deki bir bilgisayardan ölçüldü; ağ gecikmesi ve her istekte yeniden kurulan TLS bağlantısı dahildir.
+
+| Sakin müşteri | İstek | Hata | Ortanca | 95. yüzdelik |
+|---|---:|---:|---:|---:|
+| Komşu boştayken | 30 | 0 | 312,7 ms | 851,2 ms |
+| Komşu yük altındayken | 23 | 0 | 343,4 ms | 1354,1 ms |
+
+Ortanca 313 ms'den 343 ms'ye, 95. yüzdelik 851 ms'den 1354 ms'ye çıktı; hata olmadı. Pencere başına yalnızca 23-30 istek ölçülebildiği ve süreye internet gecikmesi karıştığı için bu fark kesin bir sonuç sayılmaz. Yine de ingress ve veritabanı ortak olduğundan yükün bir kısmının komşuya yansıması beklenir; kota yalnızca müşterinin kendi podlarını sınırlar.
+
+Ham veri: [`docs/olcum-azure.json`](docs/olcum-azure.json)
+
+### 8.2 Yalnızca bulutta ortaya çıkan hatalar
+
+1. **Sertifikasız "hazır":** Platform, sertifika gelmeden yaklaşık 10 saniye önce ortamı hazır gösteriyordu; müşteri tarayıcıda güvenlik uyarısı görürdü. Artık adres geçerli sertifikayla yanıt verene kadar beklenir.
+2. **Yabancı sunucuya giden adres:** `kafe-5` adlı müşterinin adresi `kafe-5.9.205.253.143.nip.io` oluyordu. nip.io buradaki ilk IP'yi, yani `5.9.205.253`'ü buluyor ve trafik başkasının sunucusuna gidiyordu. IP artık tireli yazılır (`9-205-253-143`) ve `kafe-1-2-3-4` gibi IP'ye benzeyen adlar reddedilir.
+
+Konsol görüntüleri ve harcama özeti [Ek](#ek-azure-konsolu-ve-harcama)'tedir.
 
 ## 9. Sınırlar ve geliştirme fikirleri
 
@@ -206,8 +234,32 @@ _Bu bölüm Azure kurulumu yapıldıktan sonra doldurulacaktır: konsol ekran g�
 - Platform tek kopya çalışır. Birden çok kopya için kalıcı bir iş kuyruğu gerekir.
 - Kiracının veritabanı disk kullanımı ölçülür, ama sınırlandırılmaz.
 - Oy verme herkese açıktır; aynı kişinin tekrar oy vermesi engellenmez.
+- Azure'daki adrese internetten açılan yeni bağlantıların yaklaşık %1-2'si ilk denemede yanıt almadı. Aynı anda küme içinden yapılan 871 istekte kayıp yoktu ve kümede düşen paket görülmedi. Kaybın yolda mı yoksa yük dengeleyicide mi olduğu belirlenemedi.
 - Kayıt ekranı da herkese açıktır. Maliyeti sınırlamak için toplam müşteri sayısı 10 ile kısıtlıdır.
 
 ## 10. Yapay zekâ kullanım beyanı
 
 Bu projede Anthropic Claude (Claude Code) kullanılmıştır. Uygulama kodu, Kubernetes ve Terraform dosyaları, test ve ölçüm betikleri, mimari diyagram ve bu raporun metni yapay zekâ ile hazırlanmıştır. Rapordaki test ve ölçüm sonuçları betiklerin gerçekten çalıştırılmasıyla elde edilmiştir.
+
+## Ek: Azure konsolu ve harcama
+
+Kaynak grubu:
+
+![Azure kaynak grubu](docs/img/azure-kaynak-grubu.png)
+
+AKS iş yükleri; her müşteri kendi ad alanındadır:
+
+![AKS iş yükleri](docs/img/azure-aks.png)
+
+PostgreSQL sunucusu:
+
+![PostgreSQL sunucusu](docs/img/azure-postgresql.png)
+
+### Harcama
+
+Bütçe uyarısı aylık 30 USD'ye kurulmuştur; %50 ve %90'da e-posta gönderir.
+
+![Bütçe](docs/img/azure-butce.png)
+
+<!-- YAPILACAK: gerçekleşen harcama, maliyet analizi verisi gelince eklenecek. -->
+_Bu rapor hazırlanırken Azure maliyet verisi henüz yayınlanmamıştı. Liste fiyatlarına göre beklenen harcama günde yaklaşık 3 USD'dir; gerçekleşen tutar veri geldiğinde eklenecektir._

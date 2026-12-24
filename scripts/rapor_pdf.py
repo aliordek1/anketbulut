@@ -11,7 +11,7 @@ CSS = """@page{size:A4;margin:17mm 16mm}body{font:10.2pt/1.45 "Segoe UI",sans-se
 h1{font-size:20pt}h2{font-size:14pt;margin-top:18pt;border-bottom:1px solid #d9dfea}h3{font-size:11.5pt}
 h1,h2,h3{break-after:avoid}table{border-collapse:collapse;width:100%;font-size:9pt;margin:8pt 0}
 td,th{border:1px solid #cfd6e3;padding:3.5pt 6pt;text-align:left}tr,img,pre{break-inside:avoid}
-img{max-width:100%;max-height:105mm;display:block;margin:auto}code{font-family:Consolas,monospace}
+img{max-width:100%;max-height:82mm;display:block;margin:auto}code{font-family:Consolas,monospace}
 pre{background:#f4f6fa;padding:8pt;font-size:8.3pt;white-space:pre-wrap}
 blockquote{border-left:3px solid #0b6e5f;margin-left:0;padding-left:10pt}"""
 CANDIDATES = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",

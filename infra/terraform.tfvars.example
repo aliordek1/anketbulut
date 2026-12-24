@@ -1,4 +1,5 @@
 # terraform.tfvars adıyla kopyalayın (git'e girmez)
 alert_email  = "ornek@example.com"
 budget_start = "2027-01-01T00:00:00Z"
-# location   = "swedencentral"
+# İzin verilen bölgeler: az policy assignment list --disable-scope-strict-match
+# location   = "denmarkeast"

@@ -1,7 +1,7 @@
 variable "location" {
-  description = "Azure bölgesi. Öğrenci aboneliklerinde bazı bölgeler kapalıdır."
+  description = "Azure bölgesi. Öğrenci aboneliği yalnızca birkaç bölgeye izin verir."
   type        = string
-  default     = "westeurope"
+  default     = "denmarkeast"
 }
 
 variable "node_size" {

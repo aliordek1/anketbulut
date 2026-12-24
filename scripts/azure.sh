@@ -15,7 +15,8 @@ case "${1:-}" in
 esac
 
 [ -f infra/terraform.tfvars ] || { echo "Önce infra/terraform.tfvars.example dosyasını terraform.tfvars olarak kopyalayıp doldurun."; exit 1; }
-for ns in Microsoft.ContainerService Microsoft.ContainerRegistry Microsoft.DBforPostgreSQL Microsoft.OperationalInsights Microsoft.Consumption; do
+for ns in Microsoft.ContainerService Microsoft.ContainerRegistry Microsoft.DBforPostgreSQL Microsoft.OperationalInsights Microsoft.OperationsManagement \
+  Microsoft.Consumption Microsoft.Network Microsoft.Compute Microsoft.ManagedIdentity Microsoft.Insights; do
   az provider register -n "$ns" --wait
 done
 tf init -input=false
@@ -24,10 +25,14 @@ tf apply
 RG=$(out resource_group) ACR=$(out acr_name) SERVER=$(out acr_server) HOST=$(out base_domain)
 TAG=$(git rev-parse --short HEAD)
 for app in platform anket; do
-  # Bazı öğrenci aboneliklerinde ACR Tasks kapalıdır. O zaman CI'ın GHCR'ye koyduğu imaj kopyalanır.
-  az acr build -r "$ACR" -t "$app:$TAG" "$app" ||
-    az acr import -n "$ACR" --force --image "$app:$TAG" \
-      --source "ghcr.io/${GITHUB_REPO:?GITHUB_REPO=kullanici/depo tanımlayın}/$app:$(git rev-parse HEAD)"
+  # Docker varsa imaj yerelde derlenir; Cloud Shell'de Docker yoktur, derlemeyi ACR yapar
+  if docker info >/dev/null 2>&1; then
+    az acr login -n "$ACR"
+    docker build -t "$SERVER/$app:$TAG" "$app"
+    docker push "$SERVER/$app:$TAG"
+  else
+    az acr build -r "$ACR" -t "$app:$TAG" "$app"
+  fi
 done
 
 az aks get-credentials -g "$RG" -n "$(out cluster)" --overwrite-existing

@@ -1,12 +1,26 @@
-variable "location" {
-  description = "Azure bölgesi. Öğrenci aboneliklerinde bazı bölgeler kapalıdır."
+variable "project_id" {
+  description = "Google Cloud proje kimliği (scripts/gcp.sh doldurur)"
   type        = string
-  default     = "westeurope"
 }
 
-variable "node_size" {
+variable "billing_account" {
+  description = "Projeye bağlı faturalama hesabı (scripts/gcp.sh doldurur)"
+  type        = string
+}
+
+variable "region" {
   type    = string
-  default = "Standard_B2s_v2"
+  default = "us-central1"
+}
+
+variable "zone" {
+  type    = string
+  default = "us-central1-a"
+}
+
+variable "node_type" {
+  type    = string
+  default = "e2-standard-2"
 }
 
 variable "node_count" {
@@ -14,24 +28,14 @@ variable "node_count" {
   default = 1
 }
 
-variable "dns_zone_name" {
+variable "dns_domain" {
   description = "Sahip olunan alan adı. Boşsa <ip>.nip.io kullanılır."
   type        = string
   default     = ""
 }
 
 variable "budget_amount" {
-  description = "Aylık bütçe (abonelik para biriminde)"
+  description = "Aylık bütçe, faturalama hesabının para biriminde"
   type        = number
   default     = 30
-}
-
-variable "budget_start" {
-  description = "Bütçe başlangıcı: içinde bulunulan ayın ilk günü, ör. 2027-01-01T00:00:00Z"
-  type        = string
-}
-
-variable "alert_email" {
-  description = "Bütçe uyarılarının gideceği adres"
-  type        = string
 }

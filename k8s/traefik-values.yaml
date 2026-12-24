@@ -1,4 +1,4 @@
-# Azure'da ingress denetleyicisi. HTTP istekleri HTTPS'e yönlendirilir,
+# Bulutta ingress denetleyicisi. HTTP istekleri HTTPS'e yönlendirilir,
 # sertifikalar Let's Encrypt'ten TLS-ALPN doğrulamasıyla otomatik alınır.
 deployment: {replicas: 1}
 ingressClass: {enabled: true, isDefaultClass: true}
@@ -9,7 +9,7 @@ additionalArguments:
   - --entrypoints.web.http.redirections.entrypoint.scheme=https
   - --certificatesresolvers.le.acme.tlschallenge=true
   - --certificatesresolvers.le.acme.storage=/data/acme.json
-persistence: {enabled: true, size: 1Gi}   # sertifikalar pod yenilenince kaybolmasın
+persistence: {enabled: true, size: 10Gi}   # sertifikalar pod yenilenince kaybolmasın
 updateStrategy: {type: Recreate, rollingUpdate: null}
 podSecurityContext: {fsGroup: 65532, runAsGroup: 65532, runAsNonRoot: true, runAsUser: 65532}
 resources:

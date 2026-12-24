@@ -33,8 +33,9 @@ resource "random_password" "admin_token" {
 locals {
   name = "anketbulut-${random_string.suffix.result}"
   tags = { proje = "anketbulut", ders = "bulut-bilisim" }
-  # Alan adı yoksa nip.io kullanılır: <ad>.<ip>.nip.io adresi o IP'ye çözülür
-  base_domain = var.dns_zone_name != "" ? var.dns_zone_name : "${azurerm_public_ip.ingress.ip_address}.nip.io"
+  # Alan adı yoksa nip.io kullanılır: <ad>.9-205-253-143.nip.io adresi o IP'ye çözülür.
+  # IP noktalı yazılmaz: "kafe-5.9.205.253.143" içinde nip.io 5.9.205.253'ü, yani yabancı bir sunucuyu bulur.
+  base_domain = var.dns_zone_name != "" ? var.dns_zone_name : "${replace(azurerm_public_ip.ingress.ip_address, ".", "-")}.nip.io"
 }
 
 resource "azurerm_resource_group" "main" {

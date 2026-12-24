@@ -23,7 +23,8 @@ def objects(plan="baslangic", cfg=CFG):
 
 
 @pytest.mark.parametrize("bad", ["", "ab", "Acme", "1abc", "a_b", "abc-", "a--b", "admin", "x" * 31,
-                                 "a;drop table", "a.b.c", "çiçek", "abc\ndef"])
+                                 "a;drop table", "a.b.c", "çiçek", "abc\ndef",
+                                 "kafe-1-2-3-4", "a1-2-3-4-b"])
 def test_invalid_slugs_are_rejected(bad):
     with pytest.raises(InvalidSlug):
         validate_slug(bad)

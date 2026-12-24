@@ -15,7 +15,7 @@ variable "node_count" {
 }
 
 variable "dns_zone_name" {
-  description = "Sahip olunan alan adı. Boşsa <ip>.nip.io kullanılır."
+  description = "Sahip olunan alan adı. Boşsa <tireli-ip>.nip.io kullanılır."
   type        = string
   default     = ""
 }

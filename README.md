@@ -39,7 +39,7 @@ Sistem iki uygulamadan oluşur:
 | Azure Monitor / Log Analytics | Konteyner logları ve metrikleri | AKS eklentisidir; günlük 0,5 GB sınırı maliyeti korur |
 | Bütçe uyarısı | %50 ve %90'da e-posta | Unutulan kaynağın faturasını önler |
 
-Alan adı yoksa `<müşteri>.<ip>.nip.io` adresleri kullanılır. nip.io, adresin içindeki IP'ye çözülen ücretsiz bir DNS servisidir.
+Alan adı yoksa `<müşteri>.9-205-253-143.nip.io` biçiminde adresler kullanılır. nip.io, adresin içindeki IP'ye çözülen ücretsiz bir DNS servisidir.
 
 ### 2.2 Yeni müşteri kaydolunca ne olur?
 
@@ -115,7 +115,7 @@ scripts/    kurulum, izolasyon testi ve ölçüm betikleri
 
 ### 4.4 Otomatik testler
 
-Her gönderimde GitHub Actions birim testlerini (42 test) ve Terraform doğrulamasını çalıştırır; ayrıca gerçek bir k3s kümesi kurup izolasyon testini tekrarlar. İmajlar ancak üçü de geçerse yayınlanır.
+Her gönderimde GitHub Actions birim testlerini (44 test) ve Terraform doğrulamasını çalıştırır; ayrıca gerçek bir k3s kümesi kurup izolasyon testini tekrarlar. İmajlar ancak üçü de geçerse yayınlanır.
 
 ## 5. İzolasyon testi
 

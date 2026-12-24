@@ -7,6 +7,8 @@ enjeksiyonu daha en baştan engellenir.
 import re
 
 _SLUG = re.compile(r"[a-z](?:[a-z0-9-]{1,28}[a-z0-9])")
+# kafe-1-2-3-4.<ip>.nip.io adresi 1.2.3.4'e, yani yabancı bir sunucuya çözülür
+_LOOKS_LIKE_IP = re.compile(r"\d+(?:-\d+){3}")
 RESERVED = {"www", "api", "admin", "platform", "panel", "mail", "kube", "default"}
 
 
@@ -20,6 +22,8 @@ def validate_slug(value: str) -> str:
         raise InvalidSlug(
             "Adres 3-30 karakter olmalı, harfle başlamalı; yalnızca küçük İngilizce harf, rakam ve tire içerebilir."
         )
+    if _LOOKS_LIKE_IP.search(slug):
+        raise InvalidSlug("Adres, IP adresine benzeyen bir sayı dizisi içeremez.")
     if slug in RESERVED:
         raise InvalidSlug("Bu adres sistem için ayrılmış, başka bir adres seçin.")
     return slug

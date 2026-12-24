@@ -114,7 +114,8 @@ class FakeKube:
 
     def wait_deployment(self, *args): pass
 
-    def wait_reachable(self, *args):
+    def wait_reachable(self, *args, verify):
+        self.verify = verify
         if self.fail_on == "address":
             raise TimeoutError
 
@@ -132,6 +133,13 @@ def test_create_and_delete():
     assert db.row["status"] == "ready" and db.schemas == {"t_acme"}
     p.submit_delete("acme")
     assert db.removed and not db.schemas and kube.deleted == ["tenant-acme"]
+
+
+@pytest.mark.parametrize("resolver,verify", [("le", True), ("", False)])
+def test_https_tenant_is_ready_only_with_valid_certificate(resolver, verify):
+    kube = FakeKube()
+    Provisioner(Settings(base_domain="ornek.com", cert_resolver=resolver), FakeDb(), kube, Inline()).create("acme")
+    assert kube.verify is verify
 
 
 @pytest.mark.parametrize("step", ["Namespace", "Deployment", "address"])

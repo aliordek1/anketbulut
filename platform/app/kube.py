@@ -65,15 +65,15 @@ class Kube:
             time.sleep(1)
         raise TimeoutError(f"{name} {timeout} saniyede hazır olmadı")
 
-    def wait_reachable(self, base_url: str, host: str, timeout: int) -> None:
+    def wait_reachable(self, base_url: str, host: str, timeout: int, verify: bool) -> None:
         """Pod hazır olsa da ingress yönlendirmesi 1-2 saniye geç oturabilir.
 
-        Adres art arda üç kez yanıt verene kadar beklenir. Bu yalnızca küme içi
-        bir erişim denemesidir, gizli veri taşımaz; sertifika henüz alınmamış
-        olabileceği için burada sertifika doğrulanmaz.
+        Adres art arda üç kez yanıt verene kadar beklenir. verify açıksa
+        sertifika da doğrulanır: Let's Encrypt sertifikası gelmeden "hazır" denirse
+        müşteri tarayıcıda güvenlik uyarısı görür. Yerelde HTTPS olmadığı için kapalıdır.
         """
         deadline, streak = time.monotonic() + timeout, 0
-        with httpx.Client(verify=False, timeout=3) as client:
+        with httpx.Client(verify=verify, timeout=3) as client:
             while time.monotonic() < deadline:
                 try:
                     response = client.get(f"{base_url}/readyz", headers={"Host": host},

@@ -3,6 +3,7 @@
 Çıktı: docs/olcum.json
 """
 import json
+import secrets
 import statistics
 import sys
 import threading
@@ -14,6 +15,8 @@ from ortak import PLATFORM, admin_headers, create, delete, http, wait_ready
 sys.stdout.reconfigure(encoding="utf-8")
 ROUNDS, WINDOW = 5, 10
 admin = admin_headers()
+# Her çalıştırmada yeni ad: önceki sertifika önbellekten gelirse açma süresi olduğundan kısa çıkar
+run = secrets.token_hex(2)
 
 
 def timed(fn, *args):
@@ -44,7 +47,7 @@ def summary(values, errors):
 
 opened, closed, tenants = [], [], []
 for i in range(ROUNDS):
-    slug = f"olcum-{i}"
+    slug = f"olcum-{run}-{i}"
     start = time.perf_counter()
     tenants.append(create(slug, f"Ölçüm {i}"))
     wait_ready(slug)
@@ -74,7 +77,7 @@ stop.set()
 [t.join() for t in threads]
 
 for i in range(ROUNDS):
-    closed.append(timed(delete, f"olcum-{i}", admin))
+    closed.append(timed(delete, f"olcum-{run}-{i}", admin))
 
 report = {"platform": PLATFORM, "tarih": time.strftime("%Y-%m-%d %H:%M"),
           "acma_sn": [round(v, 1) for v in opened], "kapama_sn": [round(v, 1) for v in closed],

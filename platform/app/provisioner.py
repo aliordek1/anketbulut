@@ -47,9 +47,9 @@ class Provisioner:
                 self.kube.apply(obj)
             self.db.set_status(slug, "provisioning", "Uygulama başlatılıyor")
             self.kube.wait_deployment(namespace_of(slug), "anket", self.cfg.ready_timeout)
-            self.db.set_status(slug, "provisioning", "Adres kontrol ediliyor")
+            self.db.set_status(slug, "provisioning", "Adres ve sertifika kontrol ediliyor")
             self.kube.wait_reachable(self.cfg.ingress_probe_url, f"{slug}.{self.cfg.base_domain}",
-                                     self.cfg.ready_timeout)
+                                     self.cfg.ready_timeout, verify=bool(self.cfg.cert_resolver))
             self.db.set_status(slug, "ready")
             log.info("kiracı hazır: %s", slug)
         except Exception:

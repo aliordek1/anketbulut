@@ -1,0 +1,12 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AnketBulut yönetim paneli</title><link rel="stylesheet" href="/static/style.css"></head><body><main class="wide">
+<header><a class="brand" href="/">AnketBulut</a><button class="quiet" id="refresh" hidden>Yenile</button></header>
+<h1>Müşteri ortamları</h1>
+<form id="login" class="card" style="max-width:420px"><div class="field"><label for="token">Platform yönetici anahtarı</label>
+<input id="token" type="password" autocomplete="off" required></div><button>Paneli aç</button></form>
+<p class="error" id="error" role="alert" hidden></p>
+<section id="report" hidden><p class="soft" id="summary"></p><div class="card scroll"><table><thead><tr>
+<th>Müşteri</th><th>Paket</th><th>Durum</th><th class="num">Kurulum</th><th class="num">CPU ort.</th><th class="num">Bellek ort.</th><th class="num">Veri</th><th class="num">Doğrudan (USD)</th><th class="num">Ortak (USD)</th><th class="num">Aylık (USD)</th><th></th>
+</tr></thead><tbody id="rows"></tbody></table></div>
+<p class="soft" style="margin-top:14px">Kullanım son 24 saatin ortalamasıdır. Maliyet, Azure liste fiyatlarından hesaplanan aylık tahmindir.</p></section>
+</main><script src="/static/panel.js"></script></body></html>

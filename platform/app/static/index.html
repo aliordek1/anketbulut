@@ -1,0 +1,15 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AnketBulut: ekibine özel anket ortamı</title><link rel="stylesheet" href="/static/style.css"></head><body><main>
+<header><a class="brand" href="/">AnketBulut</a><a href="/panel">Yönetim paneli</a></header>
+<div class="split"><section><h1>Ekibine özel anket ortamını aç</h1>
+<p class="soft">Her müşteri kendi adresini, kendi uygulamasını ve kendi veritabanı alanını alır. Verilerin başka müşterilerle aynı tabloda durmaz.</p>
+<p class="soft">Ortamını kapattığında uygulama ve veriler birlikte silinir.</p></section>
+<section class="card"><form id="form"><h2>Yeni ortam</h2>
+<div class="field"><label for="title">Kurum veya ekip adı</label><input id="title" required minlength="2" maxlength="60" autocomplete="organization"></div>
+<div class="field"><label for="slug">Adres</label><div class="address"><input id="slug" required minlength="3" maxlength="30" autocomplete="off" spellcheck="false"><span id="domain"></span></div></div>
+<fieldset><legend>Paket</legend><div id="plans"></div></fieldset>
+<p class="error" id="error" role="alert" hidden></p><button id="submit">Ortamı aç</button></form>
+<div id="result" hidden><h2 id="state" role="status">Ortam kuruluyor</h2><p class="soft" id="detail"></p>
+<p><strong>Yönetim anahtarın</strong> yalnızca bir kez gösterilir. Anket oluşturmak ve ortamı kapatmak için gerekir.</p>
+<p class="key" id="key"></p><p id="open" hidden><a id="link"></a></p></div></section></div>
+</main><script src="/static/signup.js"></script></body></html>

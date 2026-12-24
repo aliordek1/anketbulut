@@ -35,5 +35,13 @@ sed -e 's|__IMAGE__|anketbulut/platform:dev|; s|__HOST__|localhost|; s|__ANNOTAT
 k rollout status -n veritabani deploy/postgres --timeout=120s
 k rollout restart -n platform deploy/platform
 k rollout status -n platform deploy/platform --timeout=120s
+# Pod hazır olsa da ingress yönlendirmesi birkaç saniye geç oturabilir: art arda üç yanıt beklenir
+ok=0
+for _ in $(seq 60); do
+  if curl -fs -m 5 -H "Host: localhost" http://127.0.0.1:8088/healthz >/dev/null; then ok=$((ok + 1)); else ok=0; fi
+  [ "$ok" -ge 3 ] && break
+  sleep 1
+done
+[ "$ok" -ge 3 ] || { echo "Platform adresi yanıt vermedi"; exit 1; }
 echo "Hazır: http://localhost:8088"
 echo "Yönetici anahtarı: docker exec $NAME kubectl get secret -n platform platform-gizli -o jsonpath='{.data.ADMIN_TOKEN}' | base64 -d"

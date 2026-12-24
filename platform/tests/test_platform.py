@@ -71,6 +71,11 @@ def test_costs_add_up_to_the_bill():
     assert allocate([], Prices()) == []
 
 
+def test_cluster_fee_is_covered_by_free_tier():
+    assert Prices().total_month == pytest.approx(80.18, abs=0.01)
+    assert Prices(cluster_credit_month=0).total_month == pytest.approx(80.18 + 73, abs=0.01)
+
+
 def test_metric_units():
     assert parse_cpu("1500000n") == 1.5 and parse_cpu("12m") == 12 and parse_cpu("2") == 2000
     assert parse_memory("2048Ki") == 2 and parse_memory("1Gi") == 1024

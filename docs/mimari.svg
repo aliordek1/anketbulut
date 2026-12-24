@@ -8,7 +8,7 @@
 <path d="M280 235H396" stroke-dasharray="5 4"/>
 </g>
 <rect x="20" y="145" width="960" height="275" rx="10" fill="none" stroke="#0b6e5f" stroke-width="2"/>
-<text x="36" y="408" font-weight="700" fill="#0b6e5f">AKS kümesi (Cilium ağ politikası)</text>
+<text x="36" y="408" font-weight="700" fill="#0b6e5f">GKE kümesi (Dataplane V2 ağ politikası)</text>
 <g stroke="#14213d" stroke-width="1.4">
 <rect x="20" y="65" width="110" height="60" rx="6" fill="#f4f6fa"/><rect x="240" y="65" width="160" height="60" rx="6" fill="#f4f6fa"/><rect x="475" y="65" width="230" height="57" rx="6" fill="#f4f6fa"/>
 <rect x="60" y="210" width="220" height="80" rx="6" fill="#dff1ee"/>
@@ -18,7 +18,7 @@
 </g>
 <g text-anchor="middle">
 <text x="75" y="100" font-weight="700">Kullanıcı</text>
-<text x="320" y="91" font-weight="700">Azure DNS</text><text x="320" y="111" font-size="12">*.alan-adı, tek yıldız kayıt</text>
+<text x="320" y="91" font-weight="700">Cloud DNS</text><text x="320" y="111" font-size="12">*.alan-adı, tek yıldız kayıt</text>
 <text x="590" y="91" font-weight="700">Load Balancer + Traefik</text><text x="590" y="111" font-size="12">HTTPS, adrese göre yönlendirme</text>
 <text x="170" y="236" font-weight="700">Platform servisi</text><text x="170" y="256" font-size="12">kayıt ekranı, yönetim paneli</text><text x="170" y="274" font-size="12">kiracı açma ve silme</text>
 <text x="338" y="226" font-size="12">Kubernetes API</text>
@@ -26,8 +26,8 @@
 </g>
 <g font-size="12.5"><text x="418" y="252">Anket uygulaması podları</text><text x="418" y="276">ResourceQuota: CPU, bellek, pod</text><text x="418" y="300">NetworkPolicy: varsayılan kapalı</text><text x="418" y="324">Secret: yalnızca A'nın DB hesabı</text><text x="418" y="348">Pod Security: restricted</text>
 <text x="718" y="252">Anket uygulaması podları</text><text x="718" y="276">ResourceQuota</text><text x="718" y="300">NetworkPolicy</text><text x="718" y="324">Secret: yalnızca B'nin DB hesabı</text><text x="718" y="348">Pod Security: restricted</text></g>
-<text x="80" y="512" font-weight="700">Azure Database for PostgreSQL (özel ağda, dış adresi yok)</text>
+<text x="80" y="512" font-weight="700">Cloud SQL for PostgreSQL (özel ağda, dış adresi yok)</text>
 <g stroke="#a8741a" fill="#fff"><rect x="80" y="528" width="190" height="62" rx="5"/><rect x="290" y="528" width="190" height="62" rx="5"/><rect x="500" y="528" width="180" height="62" rx="5"/></g>
 <g text-anchor="middle"><text x="175" y="555">şema: platform</text><text x="175" y="575" font-size="12">müşteri kaydı, kullanım</text><text x="385" y="555">şema: t_a</text><text x="385" y="575" font-size="12">sahibi: t_a kullanıcısı</text><text x="590" y="555">şema: t_b</text><text x="590" y="575" font-size="12">sahibi: t_b kullanıcısı</text>
-<text x="850" y="508" font-weight="700">Container Registry</text><text x="850" y="527" font-size="12">platform ve anket imajları</text><text x="850" y="580" font-weight="700">Azure Monitor</text><text x="850" y="599" font-size="12">Log Analytics, bütçe uyarısı</text></g>
+<text x="850" y="508" font-weight="700">Artifact Registry</text><text x="850" y="527" font-size="12">platform ve anket imajları</text><text x="850" y="580" font-weight="700">Cloud Monitoring</text><text x="850" y="599" font-size="12">Cloud Logging, bütçe uyarısı</text></g>
 </svg>

@@ -87,7 +87,7 @@ class Database:
                 verb, ident, sql.Literal(password)))
             conn.execute(sql.SQL("ALTER ROLE {} SET search_path = {}").format(ident, ident))
             conn.execute(sql.SQL("ALTER ROLE {} SET statement_timeout = '5s'").format(ident))
-            # Yönetici süper kullanıcı değildir (Azure'da da öyle); rol adına şema
+            # Yönetici süper kullanıcı değildir (Cloud SQL'de de öyle); rol adına şema
             # açabilmek ve sonra silebilmek için o role üye olması gerekir.
             conn.execute(sql.SQL("GRANT {} TO CURRENT_USER").format(ident))
             conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {} AUTHORIZATION {}").format(ident, ident))

@@ -1,0 +1,49 @@
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
+
+permissions: {contents: read}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: "**/requirements*.txt"}
+      - run: pip install -r platform/requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q platform/tests
+      - run: python -m pytest -q anket/tests
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check && terraform init -backend=false && terraform validate
+        working-directory: infra
+
+  # Gerçek bir k3s kümesi kurulur ve kiracı izolasyonu her gönderimde yeniden kanıtlanır
+  izolasyon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker pull -q postgres:16-alpine
+      - run: bash scripts/yerel.sh
+      - run: python scripts/izolasyon_testi.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  imaj:
+    needs: [test, terraform, izolasyon]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    strategy: {matrix: {app: [platform, anket]}}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.app }}:$GITHUB_SHA"
+          echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -t "$IMAGE" "${{ matrix.app }}"
+          docker push "$IMAGE"

@@ -115,7 +115,7 @@ scripts/    kurulum, izolasyon testi ve ölçüm betikleri
 
 ### 4.4 Otomatik testler
 
-Her gönderimde GitHub Actions birim testlerini (39 test) ve Terraform doğrulamasını çalıştırır; ayrıca gerçek bir k3s kümesi kurup izolasyon testini tekrarlar. İmajlar ancak üçü de geçerse yayınlanır.
+Her gönderimde GitHub Actions birim testlerini (42 test) ve Terraform doğrulamasını çalıştırır; ayrıca gerçek bir k3s kümesi kurup izolasyon testini tekrarlar. İmajlar ancak üçü de geçerse yayınlanır.
 
 ## 5. İzolasyon testi
 

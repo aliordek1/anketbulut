@@ -48,13 +48,27 @@ class Provisioner:
             self.db.set_status(slug, "provisioning", "Uygulama başlatılıyor")
             self.kube.wait_deployment(namespace_of(slug), "anket", self.cfg.ready_timeout)
             self.db.set_status(slug, "provisioning", "Adres ve sertifika kontrol ediliyor")
-            self.kube.wait_reachable(self.cfg.ingress_probe_url, f"{slug}.{self.cfg.base_domain}",
-                                     self.cfg.ready_timeout, verify=bool(self.cfg.cert_resolver))
+            self._wait_address(slug)
             self.db.set_status(slug, "ready")
             log.info("kiracı hazır: %s", slug)
         except Exception:
             log.exception("kurulum başarısız, geri alınıyor: %s", slug)
             self._rollback(slug)
+
+    def _wait_address(self, slug: str) -> None:
+        """Sertifika alınamazsa yeniden istetir. Let's Encrypt saatte 5 hatalı denemeye izin verir; burada en çok 4 yapılır."""
+        host, https = f"{slug}.{self.cfg.base_domain}", bool(self.cfg.cert_resolver)
+        attempts = 4 if https else 1
+        for attempt in range(1, attempts + 1):
+            if attempt > 1:
+                log.warning("sertifika yeniden isteniyor: %s (%d/%d)", slug, attempt, attempts)
+                self.kube.apply(manifests.ingress(slug, self.cfg, attempt))
+            try:
+                return self.kube.wait_reachable(self.cfg.ingress_probe_url, host,
+                                                self.cfg.ready_timeout // attempts, verify=https)
+            except TimeoutError:
+                if attempt == attempts:
+                    raise
 
     def _rollback(self, slug: str) -> None:
         """Yarım kurulan ortam para harcamasın diye kaynaklar temizlenir, kayıt 'failed' kalır."""

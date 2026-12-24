@@ -31,7 +31,7 @@ def latencies(url, seconds):
     while time.monotonic() < end:
         start = time.perf_counter()
         try:
-            ok = http(url)[0] == 200
+            ok = http(url, retries=0)[0] == 200
         except OSError:
             ok = False
         values.append((time.perf_counter() - start) * 1000)
@@ -63,7 +63,7 @@ stop, sent = threading.Event(), [0] * 20
 def flood(n):
     while not stop.is_set():
         try:
-            http(noisy)
+            http(noisy, retries=0)
         except OSError:
             pass
         sent[n] += 1

@@ -104,8 +104,8 @@ class FakeDb:
 
 
 class FakeKube:
-    def __init__(self, fail_on=None):
-        self.applied, self.deleted, self.fail_on = [], [], fail_on
+    def __init__(self, fail_on=None, unreachable=0):
+        self.applied, self.deleted, self.fail_on, self.unreachable = [], [], fail_on, unreachable
 
     def apply(self, obj):
         if obj["kind"] == self.fail_on:
@@ -116,7 +116,8 @@ class FakeKube:
 
     def wait_reachable(self, *args, verify):
         self.verify = verify
-        if self.fail_on == "address":
+        self.unreachable -= 1
+        if self.fail_on == "address" or self.unreachable >= 0:
             raise TimeoutError
 
     def delete_namespace(self, name, timeout): self.deleted.append(name)
@@ -140,6 +141,13 @@ def test_https_tenant_is_ready_only_with_valid_certificate(resolver, verify):
     kube = FakeKube()
     Provisioner(Settings(base_domain="ornek.com", cert_resolver=resolver), FakeDb(), kube, Inline()).create("acme")
     assert kube.verify is verify
+
+
+@pytest.mark.parametrize("failures,status,requests", [(0, "ready", 1), (2, "ready", 3), (4, "failed", 4)])
+def test_failed_certificate_is_requested_again(failures, status, requests):
+    db, kube = FakeDb(), FakeKube(unreachable=failures)
+    Provisioner(Settings(base_domain="ornek.com", cert_resolver="le"), db, kube, Inline()).create("acme")
+    assert db.row["status"] == status and kube.applied.count("Ingress") == requests
 
 
 @pytest.mark.parametrize("step", ["Namespace", "Deployment", "address"])

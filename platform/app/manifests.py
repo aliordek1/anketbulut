@@ -115,7 +115,8 @@ def service(slug: str) -> dict:
                    spec={"selector": LABELS, "ports": [{"port": 80, "targetPort": APP_PORT}]})
 
 
-def ingress(slug: str, cfg: Settings) -> dict:
+def ingress(slug: str, cfg: Settings, attempt: int = 1) -> dict:
+    """attempt değişince yönlendirme önceliği değişir; Traefik alamadığı sertifikayı ancak o zaman yeniden ister."""
     host = f"{slug}.{cfg.base_domain}"
     spec = {
         "ingressClassName": cfg.ingress_class,
@@ -127,7 +128,7 @@ def ingress(slug: str, cfg: Settings) -> dict:
     if cfg.cert_resolver:
         prefix = "traefik.ingress.kubernetes.io/router."
         annotations = {prefix + "entrypoints": "websecure", prefix + "tls": "true",
-                       prefix + "tls.certresolver": cfg.cert_resolver}
+                       prefix + "tls.certresolver": cfg.cert_resolver, prefix + "priority": str(attempt)}
     return _object("networking.k8s.io/v1", "Ingress", "anket", slug,
                    metadata={"annotations": annotations}, spec=spec)
 

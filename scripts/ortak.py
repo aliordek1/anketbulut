@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -15,8 +16,12 @@ PLATFORM = os.environ.get("PLATFORM_URL", "http://localhost:8088").rstrip("/")
 KUBECTL = os.environ.get("KUBECTL", "docker exec -i anketbulut-k3s kubectl").split()
 
 
-def http(url, method="GET", body=None, headers=None, timeout=10):
-    """(durum kodu, gövde) döner. *.localhost adresleri Host başlığıyla 127.0.0.1'e gider."""
+def http(url, method="GET", body=None, headers=None, timeout=10, retries=3):
+    """(durum kodu, gövde) döner. *.localhost adresleri Host başlığıyla 127.0.0.1'e gider.
+
+    Yalnızca sunucuya ulaşamayan istek yinelenir (GET'te yanıtı kaybolan da);
+    alınan her HTTP yanıtı, hata kodu olsa bile, olduğu gibi döner.
+    """
     headers = {"Content-Type": "application/json", **(headers or {})}
     parts = urlsplit(url)
     if parts.hostname.endswith("localhost"):
@@ -24,11 +29,19 @@ def http(url, method="GET", body=None, headers=None, timeout=10):
         url = url.replace(parts.netloc, f"127.0.0.1:{parts.port or 80}", 1)
     request = urllib.request.Request(url, method=method, headers=headers,
                                      data=json.dumps(body).encode() if body is not None else None)
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            code, raw = response.status, response.read()
-    except urllib.error.HTTPError as error:
-        code, raw = error.code, error.read()
+    for left in range(retries, -1, -1):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                code, raw = response.status, response.read()
+            break
+        except urllib.error.HTTPError as error:
+            code, raw = error.code, error.read()
+            break
+        except OSError as error:
+            unreached = isinstance(error, urllib.error.URLError) and isinstance(error.reason, TimeoutError)
+            if not left or not (unreached or (method == "GET" and isinstance(error, TimeoutError))):
+                raise
+            print(f"  (ağ: {method} {parts.path} yanıtsız kaldı, yineleniyor)", file=sys.stderr, flush=True)
     try:
         return code, json.loads(raw)
     except ValueError:

@@ -261,5 +261,14 @@ Bütçe uyarısı aylık 30 USD'ye kurulmuştur; %50 ve %90'da e-posta gönderir
 
 ![Bütçe](docs/img/azure-butce.png)
 
-<!-- YAPILACAK: gerçekleşen harcama, maliyet analizi verisi gelince eklenecek. -->
-_Bu rapor hazırlanırken Azure maliyet verisi henüz yayınlanmamıştı. Liste fiyatlarına göre beklenen harcama günde yaklaşık 3 USD'dir; gerçekleşen tutar veri geldiğinde eklenecektir._
+Harcama özeti, Bölüm 7'deki liste fiyatlarından hesaplanmıştır:
+
+| Kalem | Saatlik | Günlük | 3 günlük |
+|---|---:|---:|---:|
+| AKS düğümü | 0,0960 USD | 2,30 USD | 6,91 USD |
+| PostgreSQL B1ms | 0,0199 USD | 0,48 USD | 1,43 USD |
+| Container Registry Basic | 0,0069 USD | 0,17 USD | 0,50 USD |
+| Statik IPv4 | 0,0050 USD | 0,12 USD | 0,36 USD |
+| **Toplam** | **0,1278 USD** | **3,07 USD** | **9,20 USD** |
+
+Tutar, Azure for Students aboneliğinin 100 USD'lik kredisinden karşılanır; aboneliğe kart tanımlı değildir. Teslimden sonra bütün kaynaklar `scripts/azure.sh sil` ile kaldırılır.

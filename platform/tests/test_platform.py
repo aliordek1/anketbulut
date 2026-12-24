@@ -71,9 +71,8 @@ def test_costs_add_up_to_the_bill():
     assert allocate([], Prices()) == []
 
 
-def test_cluster_fee_is_covered_by_free_tier():
-    assert Prices().total_month == pytest.approx(80.18, abs=0.01)
-    assert Prices(cluster_credit_month=0).total_month == pytest.approx(80.18 + 73, abs=0.01)
+def test_total_matches_the_report():
+    assert Prices().total_month == pytest.approx(93.32, abs=0.01)
 
 
 def test_metric_units():

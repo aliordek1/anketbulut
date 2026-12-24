@@ -1,24 +1,19 @@
 terraform {
   required_version = ">= 1.6"
   required_providers {
-    google = { source = "hashicorp/google", version = "~> 7.0" }
-    random = { source = "hashicorp/random", version = "~> 3.7" }
+    azurerm = { source = "hashicorp/azurerm", version = "~> 4.50" }
+    random  = { source = "hashicorp/random", version = "~> 3.7" }
   }
 }
 
-provider "google" {
-  project = var.project_id
-  region  = var.region
-  # Bütçe API'si, Cloud Shell oturumunda hangi projenin kotasını kullanacağını bilmek ister
-  user_project_override = true
-  billing_project       = var.project_id
+provider "azurerm" {
+  features {
+    resource_group { prevent_deletion_if_contains_resources = false }
+  }
 }
 
-data "google_project" "main" {}
-
-# Silinen bir Cloud SQL adının yeniden kullanılması bir süre engellenir; ek bunu aşar
 resource "random_string" "suffix" {
-  length  = 5
+  length  = 6
   special = false
   upper   = false
 }
@@ -34,211 +29,207 @@ resource "random_password" "admin_token" {
 }
 
 locals {
+  name = "anketbulut-${random_string.suffix.result}"
+  tags = { proje = "anketbulut", ders = "bulut-bilisim" }
   # Alan adı yoksa nip.io kullanılır: <ad>.<ip>.nip.io adresi o IP'ye çözülür
-  base_domain = var.dns_domain != "" ? var.dns_domain : "${google_compute_address.ingress.address}.nip.io"
+  base_domain = var.dns_zone_name != "" ? var.dns_zone_name : "${azurerm_public_ip.ingress.ip_address}.nip.io"
+}
+
+resource "azurerm_resource_group" "main" {
+  name     = "rg-anketbulut"
+  location = var.location
+  tags     = local.tags
 }
 
 # --- Ağ: veritabanının herkese açık adresi yoktur ---
-resource "google_compute_network" "main" {
-  name                    = "anketbulut"
-  auto_create_subnetworks = false
+resource "azurerm_virtual_network" "main" {
+  name                = "vnet-anketbulut"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  address_space       = ["10.20.0.0/16"]
+  tags                = local.tags
 }
 
-resource "google_compute_subnetwork" "gke" {
-  name                     = "gke"
-  network                  = google_compute_network.main.id
-  ip_cidr_range            = "10.20.0.0/20"
-  private_ip_google_access = true
+resource "azurerm_subnet" "aks" {
+  name                 = "aks"
+  resource_group_name  = azurerm_resource_group.main.name
+  virtual_network_name = azurerm_virtual_network.main.name
+  address_prefixes     = ["10.20.0.0/23"]
+}
 
-  secondary_ip_range {
-    range_name    = "podlar"
-    ip_cidr_range = "10.24.0.0/16"
+resource "azurerm_subnet" "database" {
+  name                 = "veritabani"
+  resource_group_name  = azurerm_resource_group.main.name
+  virtual_network_name = azurerm_virtual_network.main.name
+  address_prefixes     = ["10.20.2.0/28"]
+  service_endpoints    = ["Microsoft.Storage"]
+  delegation {
+    name = "postgres"
+    service_delegation {
+      name    = "Microsoft.DBforPostgreSQL/flexibleServers"
+      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+    }
   }
-  secondary_ip_range {
-    range_name    = "servisler"
-    ip_cidr_range = "10.30.0.0/20"
-  }
 }
 
-resource "google_compute_global_address" "database" {
-  name          = "veritabani-araligi"
-  network       = google_compute_network.main.id
-  purpose       = "VPC_PEERING"
-  address_type  = "INTERNAL"
-  address       = "10.40.0.0"
-  prefix_length = 20
+resource "azurerm_private_dns_zone" "database" {
+  name                = "anketbulut.private.postgres.database.azure.com"
+  resource_group_name = azurerm_resource_group.main.name
 }
 
-resource "google_service_networking_connection" "database" {
-  network                 = google_compute_network.main.id
-  service                 = "servicenetworking.googleapis.com"
-  reserved_peering_ranges = [google_compute_global_address.database.name]
-  deletion_policy         = "ABANDON" # Cloud SQL silindikten sonra bağlantı bir süre meşgul kalabilir
+resource "azurerm_private_dns_zone_virtual_network_link" "database" {
+  name                  = "vnet"
+  resource_group_name   = azurerm_resource_group.main.name
+  private_dns_zone_name = azurerm_private_dns_zone.database.name
+  virtual_network_id    = azurerm_virtual_network.main.id
 }
 
 # --- Yönetilen veritabanı ---
-resource "google_sql_database_instance" "main" {
-  name                = "anketbulut-${random_string.suffix.result}"
-  region              = var.region
-  database_version    = "POSTGRES_16"
-  deletion_protection = false # ders projesi: tek komutla silinebilmeli
-
-  settings {
-    edition         = "ENTERPRISE"
-    tier            = "db-f1-micro"
-    disk_size       = 10
-    disk_autoresize = false
-
-    ip_configuration {
-      ipv4_enabled    = false
-      private_network = google_compute_network.main.id
-      ssl_mode        = "ENCRYPTED_ONLY"
-    }
-    backup_configuration { enabled = true }
-    database_flags {
-      name  = "max_connections" # bu boyutun varsayılanı (25) on müşteriye yetmez
-      value = "100"
-    }
-  }
-  depends_on = [google_service_networking_connection.database]
+resource "azurerm_postgresql_flexible_server" "main" {
+  name                          = "pg-${local.name}"
+  resource_group_name           = azurerm_resource_group.main.name
+  location                      = azurerm_resource_group.main.location
+  version                       = "16"
+  sku_name                      = "B_Standard_B1ms"
+  storage_mb                    = 32768
+  backup_retention_days         = 7
+  administrator_login           = "platform_admin"
+  administrator_password        = random_password.database.result
+  delegated_subnet_id           = azurerm_subnet.database.id
+  private_dns_zone_id           = azurerm_private_dns_zone.database.id
+  public_network_access_enabled = false
+  tags                          = local.tags
+  depends_on                    = [azurerm_private_dns_zone_virtual_network_link.database]
+  lifecycle { ignore_changes = [zone] }
 }
 
-resource "google_sql_database" "saas" {
-  name            = "saas"
-  instance        = google_sql_database_instance.main.name
-  deletion_policy = "ABANDON" # sunucuyla birlikte silinir
+resource "azurerm_postgresql_flexible_server_database" "saas" {
+  name      = "saas"
+  server_id = azurerm_postgresql_flexible_server.main.id
 }
 
-resource "google_sql_user" "platform" {
-  name            = "platform_admin"
-  instance        = google_sql_database_instance.main.name
-  password        = random_password.database.result
-  deletion_policy = "ABANDON"
+# --- İzleme ve imaj deposu ---
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = "log-${local.name}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+  daily_quota_gb      = 0.5 # log kaynaklı maliyet sürprizini önler
+  tags                = local.tags
 }
 
-# --- İmaj deposu ---
-resource "google_artifact_registry_repository" "main" {
-  repository_id = "anketbulut"
-  location      = var.region
-  format        = "DOCKER"
+resource "azurerm_container_registry" "main" {
+  name                = "acr${replace(local.name, "-", "")}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  sku                 = "Basic"
+  admin_enabled       = false
+  tags                = local.tags
 }
 
 # --- Kubernetes ---
-# Düğümler, geniş yetkili varsayılan hesap yerine yalnızca gerekli iki role sahiptir
-resource "google_service_account" "nodes" {
-  account_id   = "gke-dugum"
-  display_name = "GKE düğümleri"
+resource "azurerm_user_assigned_identity" "aks" {
+  name                = "id-aks-anketbulut"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
 }
 
-resource "google_project_iam_member" "nodes" {
-  project = var.project_id
-  role    = "roles/container.defaultNodeServiceAccount" # log ve metrik yazma
-  member  = google_service_account.nodes.member
+# Kümenin statik IP'yi yük dengeleyiciye bağlayabilmesi için
+resource "azurerm_role_assignment" "aks_network" {
+  scope                = azurerm_resource_group.main.id
+  role_definition_name = "Network Contributor"
+  principal_id         = azurerm_user_assigned_identity.aks.principal_id
 }
 
-resource "google_artifact_registry_repository_iam_member" "nodes" {
-  repository = google_artifact_registry_repository.main.name
-  location   = var.region
-  role       = "roles/artifactregistry.reader"
-  member     = google_service_account.nodes.member
+resource "azurerm_kubernetes_cluster" "main" {
+  name                = "aks-anketbulut"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  dns_prefix          = local.name
+  sku_tier            = "Free"
+
+  default_node_pool {
+    name           = "sistem"
+    vm_size        = var.node_size
+    node_count     = var.node_count
+    vnet_subnet_id = azurerm_subnet.aks.id
+    upgrade_settings { max_surge = "1" }
+  }
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.aks.id]
+  }
+
+  # NetworkPolicy kuralları ancak bir politika motoru (Cilium) varsa uygulanır
+  network_profile {
+    network_plugin      = "azure"
+    network_plugin_mode = "overlay"
+    network_data_plane  = "cilium"
+    network_policy      = "cilium"
+    pod_cidr            = "10.244.0.0/16"
+    service_cidr        = "10.30.0.0/16"
+    dns_service_ip      = "10.30.0.10"
+  }
+
+  oms_agent {
+    log_analytics_workspace_id      = azurerm_log_analytics_workspace.main.id
+    msi_auth_for_monitoring_enabled = true
+  }
+
+  tags       = local.tags
+  depends_on = [azurerm_role_assignment.aks_network]
 }
 
-resource "google_container_cluster" "main" {
-  name                     = "anketbulut"
-  location                 = var.zone # tek bölgeli (zonal) küme ücretsiz katmana girer
-  network                  = google_compute_network.main.id
-  subnetwork               = google_compute_subnetwork.gke.id
-  remove_default_node_pool = true
-  initial_node_count       = 1
-  deletion_protection      = false
-
-  # NetworkPolicy kuralları ancak bir politika motoru varsa uygulanır (Dataplane V2 = Cilium)
-  datapath_provider = "ADVANCED_DATAPATH"
-
-  ip_allocation_policy {
-    cluster_secondary_range_name  = "podlar"
-    services_secondary_range_name = "servisler"
-  }
-
-  # Podlar düğümün Google hesabını kullanamaz
-  workload_identity_config { workload_pool = "${var.project_id}.svc.id.goog" }
-
-  addons_config {
-    # Ağ kuralları DNS'e yalnızca kube-system üzerinden izin verir
-    dns_cache_config { enabled = false }
-    http_load_balancing { disabled = true } # ingress için Traefik kullanılır
-  }
-
-  logging_config { enable_components = ["SYSTEM_COMPONENTS", "WORKLOADS"] }
-  monitoring_config {
-    enable_components = ["SYSTEM_COMPONENTS"]
-    managed_prometheus { enabled = false }
-  }
-
-  node_config {
-    machine_type    = var.node_type
-    disk_type       = "pd-standard"
-    disk_size_gb    = 30
-    service_account = google_service_account.nodes.email
-  }
-  lifecycle { ignore_changes = [node_config] } # geçici ilk havuza aittir, hemen silinir
-}
-
-resource "google_container_node_pool" "main" {
-  name       = "ana"
-  cluster    = google_container_cluster.main.id
-  node_count = var.node_count
-
-  node_config {
-    machine_type    = var.node_type
-    disk_type       = "pd-standard"
-    disk_size_gb    = 30
-    service_account = google_service_account.nodes.email
-    oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
-    workload_metadata_config { mode = "GKE_METADATA" }
-    shielded_instance_config {
-      enable_secure_boot          = true
-      enable_integrity_monitoring = true
-    }
-  }
-  depends_on = [google_project_iam_member.nodes, google_artifact_registry_repository_iam_member.nodes]
+# Düğümler imajları parola olmadan, kendi kimlikleriyle çeker
+resource "azurerm_role_assignment" "acr_pull" {
+  scope                            = azurerm_container_registry.main.id
+  role_definition_name             = "AcrPull"
+  principal_id                     = azurerm_kubernetes_cluster.main.kubelet_identity[0].object_id
+  skip_service_principal_aad_check = true
 }
 
 # --- Adres ---
-resource "google_compute_address" "ingress" {
-  name = "ingress"
+resource "azurerm_public_ip" "ingress" {
+  name                = "pip-ingress"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  allocation_method   = "Static"
+  sku                 = "Standard"
+  tags                = local.tags
 }
 
-resource "google_dns_managed_zone" "main" {
-  count    = var.dns_domain == "" ? 0 : 1
-  name     = "anketbulut"
-  dns_name = "${var.dns_domain}."
+resource "azurerm_dns_zone" "main" {
+  count               = var.dns_zone_name == "" ? 0 : 1
+  name                = var.dns_zone_name
+  resource_group_name = azurerm_resource_group.main.name
 }
 
 # Tek yıldız kayıt bütün müşterileri karşılar; yeni müşteri için DNS beklenmez
-resource "google_dns_record_set" "tenants" {
-  for_each     = var.dns_domain == "" ? toset([]) : toset(["", "*."])
-  name         = "${each.key}${var.dns_domain}."
-  managed_zone = google_dns_managed_zone.main[0].name
-  type         = "A"
-  ttl          = 300
-  rrdatas      = [google_compute_address.ingress.address]
+resource "azurerm_dns_a_record" "tenants" {
+  for_each            = var.dns_zone_name == "" ? toset([]) : toset(["@", "*"])
+  name                = each.key
+  zone_name           = azurerm_dns_zone.main[0].name
+  resource_group_name = azurerm_resource_group.main.name
+  ttl                 = 300
+  records             = [azurerm_public_ip.ingress.ip_address]
 }
 
 # --- Bütçe uyarısı ---
-# Deneme kredisi düşülmeden hesaplanır: kredi harcanırken de uyarı gelir.
-# Tutar faturalama hesabının para birimindedir; e-posta hesap yöneticilerine gider.
-resource "google_billing_budget" "main" {
-  billing_account = var.billing_account
-  display_name    = "anketbulut"
+resource "azurerm_consumption_budget_resource_group" "main" {
+  name              = "butce-anketbulut"
+  resource_group_id = azurerm_resource_group.main.id
+  amount            = var.budget_amount
+  time_grain        = "Monthly"
+  time_period { start_date = var.budget_start }
 
-  budget_filter {
-    projects               = ["projects/${data.google_project.main.number}"]
-    credit_types_treatment = "EXCLUDE_ALL_CREDITS"
+  dynamic "notification" {
+    for_each = [50, 90]
+    content {
+      operator       = "GreaterThan"
+      threshold      = notification.value
+      contact_emails = [var.alert_email]
+    }
   }
-  amount {
-    specified_amount { units = tostring(var.budget_amount) }
-  }
-  threshold_rules { threshold_percent = 0.5 }
-  threshold_rules { threshold_percent = 0.9 }
 }

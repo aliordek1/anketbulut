@@ -1,4 +1,4 @@
-# Yalnızca yerel deneme içindir. Bulutta yerini Cloud SQL alır.
+# Yalnızca yerel deneme içindir. Bulutta yerini Azure Database for PostgreSQL alır.
 apiVersion: v1
 kind: Namespace
 metadata: {name: veritabani}
@@ -7,7 +7,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata: {name: ilk-kurulum, namespace: veritabani}
 data:
-  # Cloud SQL'deki yönetici de süper kullanıcı değildir; aynı kısıt burada da denenir.
+  # Azure'daki yönetici de süper kullanıcı değildir; aynı kısıt burada da denenir.
   init.sh: |
     psql -v ON_ERROR_STOP=1 -v pw="$PLATFORM_PASSWORD" <<'SQL'
     CREATE ROLE platform_admin LOGIN CREATEROLE PASSWORD :'pw';

@@ -10,7 +10,7 @@ AnketBulut, her müşteriye ayrı bir ortamda anket uygulaması sunar. Müşteri
 | Kiracıların birbirinin verisine erişemediği test | 17 kontrolün 17'si geçti | [Bölüm 5](#5-izolasyon-testi) |
 | Müşteri başına kaynak ve maliyet raporu | Yönetim panelinde | [Bölüm 7](#7-kaynak-kullanımı-ve-maliyet) |
 
-> **Ölçüm ortamı:** Bu rapordaki test ve ölçümler yerel k3s kümesinde (Kubernetes 1.33, Docker içinde tek düğüm) alınmıştır. Google Cloud sonuçları [Bölüm 8](#8-google-cloud-sonuçları)'e ayrıca eklenecektir.
+> **Ölçüm ortamı:** Bu rapordaki test ve ölçümler yerel k3s kümesinde (Kubernetes 1.33, Docker içinde tek düğüm) alınmıştır. Azure sonuçları [Bölüm 8](#8-azure-sonuçları)'e ayrıca eklenecektir.
 
 ## 1. Amaç
 
@@ -31,13 +31,13 @@ Sistem iki uygulamadan oluşur:
 
 | Servis | Görevi | Neden bu seçim? |
 |---|---|---|
-| Google Kubernetes Engine (Standard, tek bölgeli) | Bütün podları çalıştırır | Tek bölgeli kümenin yönetim ücretini ücretsiz katman karşılar |
-| Dataplane V2 (Cilium) | NetworkPolicy kurallarını uygular | Politika motoru olmayan kümede kurallar sessizce etkisiz kalır |
-| Cloud SQL for PostgreSQL | Müşteri kaydı ve kiracı şemaları | Yedekleme ve güncelleme Google'dadır; özel ağdadır, internetten erişilemez |
-| Artifact Registry | İmajlar | Düğümler parola yerine kendi servis hesabıyla imaj çeker |
-| Cloud DNS | `*.alan-adı` kaydı | Tek yıldız kayıt sayesinde yeni müşteri için DNS yayılımı beklenmez |
-| Cloud Logging ve Monitoring | Konteyner logları ve metrikleri | GKE ile hazır gelir, ek kurulum istemez |
-| Bütçe uyarısı | %50 ve %90'da e-posta | Krediler düşülmeden hesaplanır; kredi harcanırken de uyarır |
+| Azure Kubernetes Service (Free) | Bütün podları çalıştırır | Kontrol katmanı ücretsizdir, yalnızca düğüm ödenir |
+| Cilium (AKS veri düzlemi) | NetworkPolicy kurallarını uygular | Politika motoru olmayan kümede kurallar sessizce etkisiz kalır |
+| Azure Database for PostgreSQL | Müşteri kaydı ve kiracı şemaları | Yedekleme ve güncelleme Azure'dadır; özel ağdadır, internetten erişilemez |
+| Azure Container Registry | İmajlar | Düğümler parola yerine yönetilen kimlikle imaj çeker |
+| Azure DNS | `*.alan-adı` kaydı | Tek yıldız kayıt sayesinde yeni müşteri için DNS yayılımı beklenmez |
+| Azure Monitor / Log Analytics | Konteyner logları ve metrikleri | AKS eklentisidir; günlük 0,5 GB sınırı maliyeti korur |
+| Bütçe uyarısı | %50 ve %90'da e-posta | Unutulan kaynağın faturasını önler |
 
 Alan adı yoksa `<müşteri>.<ip>.nip.io` adresleri kullanılır. nip.io, adresin içindeki IP'ye çözülen ücretsiz bir DNS servisidir.
 
@@ -87,16 +87,16 @@ bash scripts/yerel.sh sil             # kümeyi siler
 
 Platform `http://localhost:8088`, yönetim paneli `http://localhost:8088/panel` adresindedir.
 
-### 4.2 Google Cloud
+### 4.2 Azure
 
-Cloud Shell'de çalıştırılır; gereken araçlar orada kuruludur.
+Azure Cloud Shell'de çalıştırılır; gereken araçlar orada kuruludur.
 
 ```bash
 git clone <depo adresi> anketbulut && cd anketbulut
-gcloud config set project <proje kimliği>
-bash scripts/gcp.sh kur
+cp infra/terraform.tfvars.example infra/terraform.tfvars   # e-posta ve bütçe tarihi doldurulur
+bash scripts/azure.sh kur
 PLATFORM_URL=https://$(terraform -chdir=infra output -raw base_domain) KUBECTL=kubectl python3 scripts/izolasyon_testi.py
-bash scripts/gcp.sh sil                 # bütün kaynakları siler
+bash scripts/azure.sh sil                                  # bütün kaynakları siler
 ```
 
 Terraform durum dosyası veritabanı parolasını içerir; `.gitignore` ile depodan uzak tutulur. Depoda hiçbir parola yoktur.
@@ -109,7 +109,7 @@ Rapor PDF'i README'den üretilir: `pip install markdown && python scripts/rapor_
 platform/   kontrol düzlemi: kayıt, kurulum akışı, maliyet hesabı, panel
 anket/      her kiracıda çalışan anket uygulaması
 k8s/        platformun ve yerel PostgreSQL'in Kubernetes dosyaları
-infra/      Google Cloud altyapısı (Terraform)
+infra/      Azure altyapısı (Terraform)
 scripts/    kurulum, izolasyon testi ve ölçüm betikleri
 ```
 
@@ -178,28 +178,26 @@ Fark ölçüm gürültüsü düzeyindedir: her müşterinin CPU sınırı ayrı 
 Platform her dakika (yerel kümede 15 saniyede bir) metrics-server'dan CPU ve bellek kullanımını okur, son 24 saatin ortalamasını gösterir. Aylık maliyet iki parçadan oluşur:
 
 - **Doğrudan pay:** Ayrılan ve kullanılan kaynağın büyük olanı, düğüm ücretine oranlanır. Kaynak ayıran müşteri kullanmasa da o kapasite başkasına verilemez.
-- **Ortak pay:** Boş kapasite, veritabanı ve yük dengeleyici müşteri sayısına bölünür.
+- **Ortak pay:** Boş kapasite, veritabanı, IP ve kayıt deposu müşteri sayısına bölünür.
 
 Payların toplamı her zaman toplam faturaya eşittir; bu, birim testiyle kontrol edilir.
 
-| Kalem (Iowa, us-central1, liste fiyatı) | Birim fiyat | Aylık (730 saat) |
+| Kalem (West Europe, liste fiyatı) | Birim fiyat | Aylık (730 saat) |
 |---|---:|---:|
-| GKE düğümü, 1 × e2-standard-2 | 0,0670 USD/saat | 48,92 USD |
-| Yük dengeleyici yönlendirme kuralı | 0,025 USD/saat | 18,25 USD |
-| Cloud SQL db-f1-micro | 0,0105 USD/saat | 7,67 USD |
-| Düğümün dış IPv4 adresi | 0,005 USD/saat | 3,65 USD |
-| Cloud SQL diski, 10 GB SSD | 0,17 USD/GB-ay | 1,70 USD |
-| GKE yönetim ücreti | 0,10 USD/saat | 0 (73,00 USD, 74,40 USD'lik ücretsiz katman kredisiyle karşılanır) |
-| **Toplam** | | **80,18 USD** (satırlar yuvarlanmıştır) |
+| AKS düğümü, 1 × Standard_B2s_v2 | 0,096 USD/saat | 70,08 USD |
+| PostgreSQL B1ms | 0,0199 USD/saat | 14,53 USD |
+| Container Registry Basic | 0,1666 USD/gün | 5,07 USD |
+| Statik IPv4 | 0,005 USD/saat | 3,65 USD |
+| **Toplam** | | **93,32 USD** |
 
-Fiyatlar 24.12.2026'da Google Cloud fiyat sayfalarından alınmıştır. Düğüm diski, veritabanı yedekleri, ağ trafiği ve log hacmi hesaba dahil değildir; gerçek fatura bir miktar yüksek çıkar. Bu kurulumun üç günlük karşılığı yaklaşık 8 USD'dir. Bölge olarak Iowa, düşük fiyatı nedeniyle seçilmiştir; bedeli Türkiye'den erişimde daha yüksek ağ gecikmesidir.
+Fiyatlar 24.12.2026'da Azure Retail Prices API'den alınmıştır. Veritabanı diski, yük dengeleyici kuralları, ağ trafiği ve log toplama hesaba dahil değildir; gerçek fatura bir miktar yüksek çıkar. Bu kurulumun üç günlük karşılığı yaklaşık 9 USD'dir.
 
-Üç müşteride Başlangıç paketinin maliyeti 25,96 USD, Profesyonel paketinki 28,27 USD çıkar. Bunun 25,06 USD'si ortak paydır. **Sonuç:** Az müşteriyle maliyeti belirleyen paket değil, sabit giderdir. On Başlangıç müşterisinde kişi başı maliyet 8,02 USD'ye düşer.
+Üç müşteride Başlangıç paketinin maliyeti 30,00 USD, Profesyonel paketinki 33,32 USD çıkar. Bunun 28,72 USD'si ortak paydır. **Sonuç:** Az müşteriyle maliyeti belirleyen paket değil, sabit giderdir. On Başlangıç müşterisinde kişi başı maliyet 9,33 USD'ye düşer.
 
-## 8. Google Cloud sonuçları
+## 8. Azure sonuçları
 
-<!-- YAPILACAK: Google Cloud kurulumundan sonra doldurulacak. -->
-_Bu bölüm Google Cloud kurulumu yapıldıktan sonra doldurulacaktır: konsol ekran görüntüleri (GKE iş yükleri, Cloud SQL, Artifact Registry, Cloud Logging, faturalama raporu), izolasyon testi çıktısı, ortam açma süresi ve gerçekleşen harcama._
+<!-- YAPILACAK: Azure kurulumundan sonra doldurulacak. -->
+_Bu bölüm Azure kurulumu yapıldıktan sonra doldurulacaktır: konsol ekran görüntüleri (kaynak grubu, AKS iş yükleri, PostgreSQL, Log Analytics, maliyet analizi), izolasyon testi çıktısı, ortam açma süresi ve gerçekleşen harcama._
 
 ## 9. Sınırlar ve geliştirme fikirleri
 

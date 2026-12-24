@@ -2,8 +2,8 @@
 
 Doğrudan pay  : ayrılan (request) ve gerçekten kullanılan miktarın büyüğü.
                 Kaynak ayıran müşteri onu kullanmasa da başkası kullanamaz.
-Ortak pay     : faturanın geri kalanı (boş kapasite, veritabanı, yük
-                dengeleyici) kiracılara eşit bölünür.
+Ortak pay     : faturanın geri kalanı (boş kapasite, veritabanı, IP, kayıt
+                deposu) kiracılara eşit bölünür.
 Böylece müşteri maliyetlerinin toplamı her zaman toplam faturaya eşittir.
 """
 import os
@@ -18,18 +18,14 @@ def _price(name: str, default: float):
 
 @dataclass(frozen=True)
 class Prices:
-    """USD, Google Cloud Iowa (us-central1) liste fiyatları, 24.12.2026."""
-    node_hour: float = _price("PRICE_NODE_HOUR", 0.06701142)   # e2-standard-2
+    """USD, Azure West Europe liste fiyatları (Azure Retail Prices API, 24.12.2026)."""
+    node_hour: float = _price("PRICE_NODE_HOUR", 0.096)        # Standard_B2s_v2
     node_count: float = _price("NODE_COUNT", 1)
     node_cpu_m: float = _price("NODE_CPU_M", 2000)
     node_memory_mi: float = _price("NODE_MEMORY_MI", 8192)
-    node_ip_hour: float = _price("PRICE_NODE_IP_HOUR", 0.005)  # düğümün dış IPv4 adresi
-    database_hour: float = _price("PRICE_DB_HOUR", 0.0105)     # Cloud SQL db-f1-micro
-    database_disk_gb_hour: float = _price("PRICE_DB_DISK_GB_HOUR", 0.000232877)
-    database_disk_gb: float = _price("DB_DISK_GB", 10)
-    balancer_hour: float = _price("PRICE_LB_HOUR", 0.025)      # yönlendirme kuralı
-    cluster_hour: float = _price("PRICE_CLUSTER_HOUR", 0.10)   # GKE yönetim ücreti
-    cluster_credit_month: float = _price("CLUSTER_CREDIT_MONTH", 74.40)  # GKE ücretsiz katmanı
+    database_hour: float = _price("PRICE_DB_HOUR", 0.0199)     # PostgreSQL B1ms, disk hariç
+    registry_day: float = _price("PRICE_ACR_DAY", 0.1666)      # ACR Basic
+    ip_hour: float = _price("PRICE_IP_HOUR", 0.005)            # Standard statik IPv4
 
     @property
     def node_month(self) -> float:
@@ -37,10 +33,7 @@ class Prices:
 
     @property
     def total_month(self) -> float:
-        cluster = max(self.cluster_hour * HOURS - self.cluster_credit_month, 0)
-        shared_hour = (self.node_ip_hour * self.node_count + self.database_hour + self.balancer_hour
-                       + self.database_disk_gb_hour * self.database_disk_gb)
-        return self.node_month + shared_hour * HOURS + cluster
+        return self.node_month + (self.database_hour + self.ip_hour) * HOURS + self.registry_day * HOURS / 24
 
 
 def direct_cost(cpu_m: float, memory_mi: float, p: Prices) -> float:

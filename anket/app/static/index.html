@@ -1,0 +1,9 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anketler</title><link rel="stylesheet" href="/static/style.css"></head><body><main>
+<header><span class="brand" id="tenant"></span></header><div class="split"><section><h1>Anketler</h1><div id="list"></div></section>
+<section class="card"><form id="form"><h2>Yeni anket</h2>
+<div class="field"><label for="question">Soru</label><input id="question" required minlength="3" maxlength="200"></div>
+<div class="field"><label for="options">Seçenekler (her satıra bir tane)</label><textarea id="options" rows="4" required></textarea></div>
+<div class="field"><label for="key">Yönetim anahtarı</label><input id="key" type="password" autocomplete="off" required></div>
+<p class="error" id="error" role="alert" hidden></p><button>Anketi yayınla</button></form></section></div>
+</main><script src="/static/app.js"></script></body></html>

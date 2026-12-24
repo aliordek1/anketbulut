@@ -1,0 +1,40 @@
+# Yalnızca yerel deneme içindir. Bulutta yerini Azure Database for PostgreSQL alır.
+apiVersion: v1
+kind: Namespace
+metadata: {name: veritabani}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ilk-kurulum, namespace: veritabani}
+data:
+  # Azure'daki yönetici de süper kullanıcı değildir; aynı kısıt burada da denenir.
+  init.sh: |
+    psql -v ON_ERROR_STOP=1 -v pw="$PLATFORM_PASSWORD" <<'SQL'
+    CREATE ROLE platform_admin LOGIN CREATEROLE PASSWORD :'pw';
+    CREATE DATABASE saas OWNER platform_admin;
+    SQL
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: postgres, namespace: veritabani}
+spec:
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          envFrom: [{secretRef: {name: postgres-gizli}}]
+          ports: [{containerPort: 5432}]
+          readinessProbe: {exec: {command: [pg_isready, -h, 127.0.0.1, -U, platform_admin, -d, saas]}, periodSeconds: 2}
+          volumeMounts: [{name: init, mountPath: /docker-entrypoint-initdb.d}]
+      volumes: [{name: init, configMap: {name: ilk-kurulum}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: postgres, namespace: veritabani}
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432}]

@@ -1,0 +1,71 @@
+# Kontrol düzlemi. __HOST__, __IMAGE__ ve __ANNOTATIONS__ kurulum betiğince doldurulur.
+# platform-ayar (ConfigMap) ve platform-gizli (Secret) de betikte oluşturulur; şifre repoda durmaz.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: platform, namespace: platform}
+---
+# En az yetki: kiracı açmak için gereken nesneler dışında hiçbir izin yok.
+# Secret'lar için get/list verilmez; pod exec ve RBAC değiştirme izni de yoktur.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: anketbulut-platform}
+rules:
+  - {apiGroups: [""], resources: [namespaces], verbs: [get, create, patch, delete]}
+  - {apiGroups: [""], resources: [resourcequotas, services, secrets], verbs: [create, patch]}
+  - {apiGroups: [networking.k8s.io], resources: [networkpolicies, ingresses], verbs: [create, patch]}
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, create, patch]}
+  - {apiGroups: [metrics.k8s.io], resources: [pods], verbs: [get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: anketbulut-platform}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: anketbulut-platform}
+subjects: [{kind: ServiceAccount, name: platform, namespace: platform}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: platform, namespace: platform}
+spec:
+  replicas: 1                  # iş kuyruğu bellekte olduğu için tek kopya
+  strategy: {type: Recreate}   # iki kopya aynı anda aynı kiracıyı kurmasın
+  selector: {matchLabels: {app: platform}}
+  template:
+    metadata: {labels: {app: platform}}
+    spec:
+      serviceAccountName: platform
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: platform
+          image: __IMAGE__
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: platform-ayar}
+            - secretRef: {name: platform-gizli}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          startupProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 2, failureThreshold: 60}
+          readinessProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 15}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: platform, namespace: platform}
+spec:
+  selector: {app: platform}
+  ports: [{port: 80, targetPort: 8000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: platform
+  namespace: platform
+  annotations: __ANNOTATIONS__
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: __HOST__
+      http:
+        paths: [{path: /, pathType: Prefix, backend: {service: {name: platform, port: {number: 80}}}}]

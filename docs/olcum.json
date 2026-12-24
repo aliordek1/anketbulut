@@ -1,0 +1,31 @@
+{
+  "platform": "http://localhost:8088",
+  "tarih": "2026-12-24 12:12",
+  "acma_sn": [
+    5.9,
+    5.9,
+    5.7,
+    5.9,
+    5.9
+  ],
+  "kapama_sn": [
+    11.1,
+    11.1,
+    11.1,
+    11.2,
+    11.2
+  ],
+  "sakin_musteri_once": {
+    "istek": 350,
+    "hata": 0,
+    "p50_ms": 5.5,
+    "p95_ms": 26.0
+  },
+  "sakin_musteri_komsu_yuk_altinda": {
+    "istek": 328,
+    "hata": 0,
+    "p50_ms": 5.3,
+    "p95_ms": 27.4
+  },
+  "komsuya_giden_istek_sn": 158
+}
